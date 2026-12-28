@@ -1,0 +1,24 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "dtl-py"
+description = "DTL, the Data Transformation Language"
+readme = "README.md"
+license = "LGPL-2.1-or-later"
+requires-python = ">=3.11"
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/ionzero/dtl-py"
+Documentation = "https://github.com/ionzero/dtl"
+
+[tool.maturin]
+module-name = "dtl._core"
+python-source = "package"
+exclude = ["**/__pycache__/**"]
+features = ["pyo3/extension-module"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

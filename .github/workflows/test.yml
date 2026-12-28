@@ -1,0 +1,43 @@
+# Tests every change with the newest DTL from its repository.
+name: Test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+        python: ['3.11', '3.13']
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        # develop.sh needs this on Windows, where it comes with Git.
+        shell: bash
+        working-directory: dtl-py
+    steps:
+      # develop.sh wants the two repositories next to each other.
+      - uses: actions/checkout@v7
+        with:
+          path: dtl-py
+      - uses: actions/checkout@v7
+        with:
+          repository: ionzero/dtl
+          path: dtl
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install maturin pytest mypy
+      # "build", because "develop" needs a virtual environment.
+      - run: ./develop.sh ../dtl build --out dist
+      - run: pip install dist/*.whl
+      - run: python -m pytest
+      - run: python -m mypy --strict package/dtl

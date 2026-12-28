@@ -1,0 +1,4 @@
+# Always build the PCRE2 that comes with pcre2-sys, so that a regex means the
+# same on every machine, whichever version the system has.
+[env]
+PCRE2_SYS_STATIC = "1"

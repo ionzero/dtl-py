@@ -1,0 +1,68 @@
+# Builds the package for every platform when a version is tagged, such as v7.0.0,
+# and puts it on PyPI. The same version of dtl-rs must be on crates.io first.
+#
+# PyPI has to know this workflow: add it as a "trusted publisher" of dtl-py, with
+# the environment pypi. Then there is no password to keep. If that environment has
+# a required reviewer, GitHub asks before anything is published.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  wheels:
+    name: ${{ matrix.target }} ${{ matrix.linux }}
+    strategy:
+      matrix:
+        include:
+          - { target: x86_64, os: ubuntu-latest, linux: '2_28' }
+          - { target: aarch64, os: ubuntu-24.04-arm, linux: '2_28' }
+          # For Alpine and others that have musl instead of glibc.
+          - { target: x86_64, os: ubuntu-latest, linux: musllinux_1_2 }
+          - { target: aarch64, os: ubuntu-24.04-arm, linux: musllinux_1_2 }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-apple-darwin, os: macos-15-intel }
+          - { target: x64, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.linux }}
+          args: --release --out dist
+      # A wheel for musl does not work on the machine that built it.
+      - if: ${{ !startsWith(matrix.linux, 'musllinux') }}
+        name: Test the wheel
+        shell: bash
+        run: |
+          pip install pytest dist/*.whl
+          python -m pytest
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}-${{ matrix.linux }}
+          path: dist/*.whl
+
+  publish:
+    needs: wheels
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      # Lets PyPI see which workflow this is.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag is the version in the source
+        run: grep --fixed-strings --line-regexp "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

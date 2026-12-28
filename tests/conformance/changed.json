@@ -1,0 +1,167 @@
+[
+  {
+    "expression": "(: $a == [65] :)",
+    "why": "bytes on the left coerce the list on the right",
+    "now": true
+  },
+  {
+    "expression": "(: $a & 'x' :)",
+    "why": "the first value decides the type, so bytes stay bytes",
+    "now": {
+      "$t": "bytes",
+      "v": [
+        65,
+        120
+      ]
+    }
+  },
+  {
+    "expression": "(: &($a 'x') :)",
+    "why": "& and &() do the same",
+    "now": {
+      "$t": "bytes",
+      "v": [
+        65,
+        120
+      ]
+    }
+  },
+  {
+    "expression": "(: &($a 1) :)",
+    "why": "& and &() do the same, so tetchy mode applies to both",
+    "now": "error"
+  },
+  {
+    "expression": "(: 9 <=> \"a\" :)",
+    "why": "a number and text that is not a number have no order",
+    "now": {
+      "$t": "undef"
+    }
+  },
+  {
+    "expression": "(: num('24.7a') :)",
+    "why": "the whole text must be a number",
+    "now": {
+      "$t": "undef"
+    }
+  },
+  {
+    "expression": "(: #('24.7a') :)",
+    "why": "the whole text must be a number",
+    "now": {
+      "$t": "undef"
+    }
+  },
+  {
+    "expression": "(: &({} $meta.null $meta.key [ 'bob' ]) :)",
+    "why": "a list cannot become an object",
+    "now": {
+      "$t": "undef"
+    }
+  },
+  {
+    "expression": "(: &({} $meta.list 'bob' 'frank' 'howard') :)",
+    "why": "a list cannot become an object",
+    "now": {
+      "$t": "undef"
+    }
+  },
+  {
+    "expression": "(: $a + $b :)",
+    "why": "numbers are always exact",
+    "now": 0.3
+  },
+  {
+    "expression": {
+      "nocoerce": "(: map(0..2 '(: $item :)') :)",
+      "coerce": "(: map(0 '(: $item :)') :)"
+    },
+    "why": "tetchy mode allows coercion that succeeds",
+    "now": {
+      "nocoerce": [
+        0,
+        1,
+        2
+      ],
+      "coerce": [
+        0
+      ]
+    }
+  },
+  {
+    "expression": "(: math.ceil(1.0000000000000001) :)",
+    "why": "numbers are always exact",
+    "now": 2
+  },
+  {
+    "expression": "(: math.floor(1.9999999999999999) :)",
+    "why": "numbers are always exact",
+    "now": 1
+  },
+  {
+    "expression": "(: math.pow(7, -2) :)",
+    "why": "powers keep 20 digits, where 6.0 was wrong in the 17th",
+    "now": {
+      "$t": "big",
+      "v": "0.020408163265306122449"
+    }
+  },
+  {
+    "expression": "(: uuid() :)",
+    "why": "the time or chance decides the result",
+    "now": "varies"
+  },
+  {
+    "expression": "(: uuid(4) :)",
+    "why": "the time or chance decides the result",
+    "now": "varies"
+  },
+  {
+    "expression": "(: uuid(1) :)",
+    "why": "the time or chance decides the result",
+    "now": "varies"
+  },
+  {
+    "expression": "(: now() :)",
+    "why": "the time or chance decides the result",
+    "now": "varies"
+  },
+  {
+    "expression": "(: now(true) :)",
+    "why": "the time or chance decides the result",
+    "now": "varies"
+  },
+  {
+    "expression": "(: strftime('%F %T.%L' 'now') :)",
+    "why": "the time or chance decides the result",
+    "now": "varies"
+  },
+  {
+    "expression": "(: rand($max) :)",
+    "why": "the time or chance decides the result",
+    "now": "varies"
+  },
+  {
+    "expression": "(: random() :)",
+    "why": "the time or chance decides the result",
+    "now": "varies"
+  },
+  {
+    "expression": "(: random_bytes($size) :)",
+    "why": "the time or chance decides the result",
+    "now": "varies"
+  },
+  {
+    "expression": "(: math.hypot(50239 239232) :)",
+    "why": "square roots keep 20 digits, where 6.0 was wrong in the 17th",
+    "now": {
+      "$t": "big",
+      "v": "244450.21363255136251380311"
+    }
+  },
+  {
+    "expression": "(: strftime('%F %T' '2012-07-01T02:01:22.222+00:00' ) :)",
+    "why": "no offset argument always means the default zone, here America/Denver, where 6.0 showed this form of date in UTC",
+    "now": "2012-06-30 20:01:22"
+  }
+]
