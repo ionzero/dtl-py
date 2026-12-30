@@ -3,9 +3,10 @@
 use crate::state::{Format, State};
 use dtl::values::Value;
 use dtl::Settings;
-use pyo3::exceptions::{PyTypeError, PyValueError};
+use pyo3::exceptions::{PyDeprecationWarning, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyString};
+use std::ffi::CString;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -15,6 +16,7 @@ pub struct Choices {
     pub timezone: Option<String>,
     pub format: Format,
     pub debug: Option<Py<PyAny>>,
+    pub warn: Option<Py<PyAny>>,
     pub clock: Option<Py<PyAny>>,
     pub random: Option<Py<PyAny>>,
     pub context: Option<Py<PyAny>>,
@@ -45,6 +47,7 @@ impl Choices {
             "decimal" => self.format.decimal = value.is_truthy()?,
             "default" => self.format.default = function(name, value)?,
             "debug" => self.debug = function(name, value)?,
+            "warn" => self.warn = function(name, value)?,
             "clock" => self.clock = function(name, value)?,
             "random" => self.random = function(name, value)?,
             "stop" => self.stop = function(name, value)?,
@@ -62,6 +65,7 @@ impl Choices {
             timezone: self.timezone.clone(),
             format: Format { decimal: self.format.decimal, default: copy(&self.format.default) },
             debug: copy(&self.debug),
+            warn: copy(&self.warn),
             clock: copy(&self.clock),
             random: copy(&self.random),
             context: copy(&self.context),
@@ -79,6 +83,12 @@ impl Choices {
                     debug.call1(py, (label, crate::decode::decode(py, value, &state.format)?))
                 }));
             }
+        };
+        let warn = |advice: &str| {
+            state.accept(Python::attach(|py| match &self.warn {
+                Some(warn) => warn.call1(py, (advice,)).map(|_| ()),
+                None => warn_as_python_does(py, advice),
+            }));
         };
         let clock = || match &self.clock {
             Some(clock) => {
@@ -100,10 +110,18 @@ impl Choices {
             stop: &state.watch(),
             data: Some(state),
             debug: &debug,
+            warn: &warn,
             clock: &clock,
             random: &random,
         })
     }
+}
+
+/// A person can hide these warnings, or make them errors, with the `warnings` module.
+fn warn_as_python_does(py: Python, advice: &str) -> PyResult<()> {
+    let category = py.get_type::<PyDeprecationWarning>();
+    let advice = CString::new(advice.replace('\0', " ")).expect("there is no zero in it now");
+    PyErr::warn(py, &category, &advice, 1)
 }
 
 fn fill(buffer: &mut [u8], bytes: &[u8]) -> PyResult<()> {

@@ -5,6 +5,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from decimal import Decimal
+from warnings import catch_warnings, simplefilter
 
 import dtl
 import pytest
@@ -81,6 +82,23 @@ def test_limits():
     with pytest.raises(dtl.TooDeepError):
         dtl.apply(None, "(: $. -> 'out' :)", depth=3)
     assert issubclass(dtl.TooDeepError, dtl.LimitError)
+
+
+def test_old_names_work_and_give_a_warning():
+    old = "(: map($. '(: $index :)') :)"
+    advice = "$index is deprecated, use @index: (: $index :)"
+    seen = []
+    engine = dtl.Engine(warn=seen.append)
+    assert engine.apply([5, 6], old) == engine.apply([5, 6], old) == [0, 1]
+    assert seen == [advice]
+    with pytest.warns(DeprecationWarning, match="use @index") as warnings:
+        assert dtl.Engine().apply([5], old) == [0]
+    assert warnings[0].filename == __file__
+    # A program can refuse old names.
+    with catch_warnings():
+        simplefilter("error")
+        with pytest.raises(DeprecationWarning):
+            dtl.Engine().apply([5], old)
 
 
 def test_the_host_provides_time_chance_and_debugging():

@@ -43,6 +43,9 @@ class Options(TypedDict, total=False):
     """Called about 50 times a second. The run stops when this returns true."""
     debug: Callable[[str, Any], object] | None
     """Receives the label and value of debug(), which otherwise go nowhere."""
+    warn: Callable[[str], object] | None
+    """Receives advice about transforms that work, but use something that a later version
+    will not have, such as $index. Without this, it is a DeprecationWarning."""
     clock: Callable[[], float] | None
     """The time that transforms see, as from time.time()."""
     random: Callable[[int], bytes] | None

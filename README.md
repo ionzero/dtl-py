@@ -119,6 +119,8 @@ The types are `string`, `number`, `boolean`, `bytes`, `array`, `object`, `regex`
 - **Threads:** Other threads continue while a transform runs. With asyncio, use
   `await asyncio.to_thread(engine.apply, data, transform)`.
 - **Ctrl-C** stops a transform.
+- **Warnings:** Use of deprecated features like `$index` and `$all` give a `DeprecationWarning`. 
+  Use `@index` and `@all`. To get the warnings in your program, use the option `warn`.
 
 ## Speed
 
