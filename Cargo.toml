@@ -1,6 +1,6 @@
 [package]
 name = "dtl-py"
-version = "7.0.0"
+version = "7.0.0-rc1"
 edition = "2021"
 description = "The Python package for DTL, the Data Transformation Language"
 license = "LGPL-2.1-or-later"
@@ -15,7 +15,7 @@ test = false
 doctest = false
 
 [dependencies]
-dtl = { package = "dtl-rs", version = "7.0.0" }
+dtl = { package = "dtl-rs", version = "7.0.0-rc1" }
 serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
 # With abi3, one build works for Python 3.11 and every later version.
 pyo3 = { version = "0.30", features = ["abi3-py311"] }

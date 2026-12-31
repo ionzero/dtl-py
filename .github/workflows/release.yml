@@ -1,14 +1,21 @@
-# Builds the package for every platform when a version is tagged, such as v7.0.0,
-# and puts it on PyPI. The same version of dtl-rs must be on crates.io first.
+# Builds and tests the package for every platform when a version is tagged, such as
+# v7.0.0 or v7.0.0-rc1. This publishes nothing.
 #
-# PyPI has to know this workflow: add it as a "trusted publisher" of dtl-py, with
-# the environment pypi. Then there is no password to keep. If that environment has
-# a required reviewer, GitHub asks before anything is published.
+# The result is a draft on the Releases page. To put it on PyPI, somebody runs publish.sh
+# in the dtl repository. GitHub has no password or permission for that.
+#
+# "Run workflow" on the Actions page is a rehearsal: the wheels are then below the summary
+# of the run, and there is no draft.
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    # v7.0.0 and v7.0.0-rc1. A push of another tag starts nothing. This is not a regex: here
+    # a dot is only a dot.
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-rc[0-9]+'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -28,8 +35,30 @@ jobs:
           - { target: x86_64-apple-darwin, os: macos-15-intel }
           - { target: x64, os: windows-latest }
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: dtl-py
     steps:
       - uses: actions/checkout@v7
+        with:
+          path: dtl-py
+      # The DTL that belongs to this package. From its tag, so that all packages can be
+      # built and tested before one of them is published.
+      - name: Find the version of DTL
+        id: core
+        run: |
+          version=$(sed -n 's/^dtl = .*version = "\([^"]*\)".*/\1/p' Cargo.toml)
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: ionzero/dtl
+          ref: refs/tags/${{ steps.core.outputs.tag }}
+          path: dtl
+      # In a file, because the action below loses the quotes of an option for Linux.
+      - name: Use that DTL, and not the one on crates.io
+        run: |
+          printf '\n[patch.crates-io]\ndtl-rs = { path = "../dtl/crates/dtl" }\n' >> .cargo/config.toml
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
@@ -37,32 +66,53 @@ jobs:
         with:
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.linux }}
-          args: --release --out dist
-      # A wheel for musl does not work on the machine that built it.
-      - if: ${{ !startsWith(matrix.linux, 'musllinux') }}
-        name: Test the wheel
-        shell: bash
-        run: |
-          pip install pytest dist/*.whl
-          python -m pytest
+          maturin-version: v1.17.1
+          # With --locked, this fails if Cargo.lock does not have the exact version of
+          # everything in the wheel.
+          args: --release --locked --out dist
+          working-directory: dtl-py
+      # Before the tests, because pytest is not pinned and must not be able to change the
+      # wheel. If a test fails, there is no draft.
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.target }}-${{ matrix.linux }}
-          path: dist/*.whl
+          path: dtl-py/dist/*.whl
+      # A wheel for musl does not work on the machine that built it.
+      - if: ${{ !startsWith(matrix.linux, 'musllinux') }}
+        name: Test the wheel
+        run: |
+          pip install pytest dist/*.whl
+          python -m pytest
 
-  publish:
+  # Apart from the build, so that nothing that a build uses can change a release.
+  draft:
+    if: github.ref_type == 'tag'
     needs: wheels
     runs-on: ubuntu-latest
-    environment: pypi
     permissions:
-      # Lets PyPI see which workflow this is.
-      id-token: write
+      contents: write
     steps:
-      - uses: actions/checkout@v7
-      - name: Check that the tag is the version in the source
-        run: grep --fixed-strings --line-regexp "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
       - uses: actions/download-artifact@v8
         with:
-          path: dist
+          path: release
           merge-multiple: true
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # publish.sh compares this with the tag.
+          echo "$GITHUB_SHA" > release/COMMIT
+          (cd release && sha256sum -- * > SHA256SUMS)
+          # A tag that was moved can have a draft from before.
+          if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true ]; then
+              gh release delete "$GITHUB_REF_NAME" --yes
+          fi
+          # A version with a hyphen, such as v7.0.0-rc1, is not finished. This keeps GitHub
+          # from showing it as the latest one.
+          case "$GITHUB_REF_NAME" in
+              *-*) kind=--prerelease ;;
+              *) kind= ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" release/* --draft $kind --generate-notes \
+            --title "dtl-py ${GITHUB_REF_NAME#v}"

@@ -13,14 +13,24 @@ are also there.
 4. Put the `dtl` repository in the same folder as this repository.
 5. Build the package, install it and test it: `./develop.sh ../dtl && pytest`.
 
+## The versions of the dependencies
+
+`Cargo.lock` has the exact version of each Rust package. It must be in the repository. If
+it is missing or incomplete, the release does not build, and `publish.sh` refuses to publish.
+
+Use the same versions as `dtl`. After the dependencies of `dtl` change:
+
+1. Copy its lock file: `cp ../dtl/Cargo.lock Cargo.lock`.
+2. Run `./develop.sh ../dtl`. This removes what is not necessary, and adds what is missing.
+3. Examine the changes in the lock file, and commit it.
+
 ## Release a version
 
-Before you start, make sure that the version of `dtl-rs` is on crates.io.
+All packages of DTL are released together. The `dtl` repository has the instructions, in
+`docs/development.md`, and the scripts `set-version.py` and `publish.sh`.
 
-1. Change the two versions in `Cargo.toml`.
-2. Run `./develop.sh ../dtl`. This also gets the newest shared tests.
-3. Commit the changes. After the first release, also commit `Cargo.lock`.
-4. Tag the commit, for example `v7.0.0`. GitHub then builds the wheels and publishes them on PyPI.
+A tag in this repository only makes a draft on the Releases page. GitHub cannot publish the
+package on PyPI. A person does that with `publish.sh`.
 
 There is one wheel for each platform, and it operates with all versions of Python. There is no
 source package. If users build the package, they can get a different PCRE2, and a regex can
